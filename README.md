@@ -46,6 +46,15 @@ nitro-MTP/
     └── Views/                     # MainWindow, Sidebar, Toolbar, FileBrowser, DualPane, Transfers, Settings
 ```
 
+## Install from Releases
+
+Download the latest `NitroMTP-<version>-macOS.dmg` from [GitHub Releases](https://github.com/akmittal/nitro-MTP/releases) and drag **NitroMTP.app** into **Applications**.
+
+> **First launch (unsigned / ad-hoc build):** Until the DMG is signed with a paid Apple Developer ID certificate, macOS Gatekeeper may block the first launch. Either **right-click `NitroMTP.app` → Open → Open**, or run this once in Terminal:
+> ```bash
+> xattr -cr /Applications/NitroMTP.app
+> ```
+
 ## Build & Run
 
 Build and launch the macOS app:
