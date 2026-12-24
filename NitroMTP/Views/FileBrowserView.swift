@@ -1,0 +1,175 @@
+import AppKit
+import NitroMTPCore
+import SwiftUI
+import UniformTypeIdentifiers
+
+struct FileBrowserView: View {
+    @Environment(AppModel.self) private var model
+    @State private var isDropTargeted = false
+
+    private let gridColumns = [GridItem(.adaptive(minimum: 110, maximum: 140), spacing: 16)]
+
+    var body: some View {
+        Group {
+            if model.selectedDevice == nil {
+                ContentUnavailableView(
+                    "Connect an Android Device",
+                    systemImage: "cable.connector",
+                    description: Text("Plug in your phone via USB, unlock the screen, and choose \"File Transfer\" (MTP) in USB Preferences.")
+                )
+            } else if let error = model.statusError {
+                ContentUnavailableView {
+                    Label("Connection Issue", systemImage: "exclamationmark.triangle")
+                } description: {
+                    VStack(spacing: 6) {
+                        Text(error.localizedDescription)
+                        if let suggestion = error.recoverySuggestion {
+                            Text(suggestion)
+                                .font(.callout)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                } actions: {
+                    Button("Retry Connection") {
+                        if let device = model.selectedDevice {
+                            Task { await model.connect(to: device) }
+                        }
+                    }
+                }
+            } else if model.filteredAndSortedObjects.isEmpty && !model.isLoadingDirectory {
+                ContentUnavailableView(
+                    model.searchQuery.isEmpty ? "Folder is Empty" : "No Matching Files",
+                    systemImage: model.searchQuery.isEmpty ? "folder" : "magnifyingglass",
+                    description: Text(model.searchQuery.isEmpty ? "Drag files here from Finder to upload." : "Try a different search term.")
+                )
+            } else {
+                switch model.viewMode {
+                case .list:
+                    listView
+                case .icons:
+                    iconGridView
+                }
+            }
+        }
+        .overlay {
+            if isDropTargeted {
+                RoundedRectangle(cornerRadius: 8)
+                    .stroke(Color.accentColor, lineWidth: 2)
+                    .background(Color.accentColor.opacity(0.06))
+                    .padding(6)
+                    .allowsHitTesting(false)
+            }
+        }
+        .onDrop(of: [.fileURL], isTargeted: $isDropTargeted) { providers in
+            guard model.selectedStorageID != nil else { return false }
+            Task {
+                let urls = await FinderDragDropBridge.resolveFileURLs(from: providers)
+                model.enqueueUploads(from: urls)
+            }
+            return true
+        }
+    }
+
+    private var listView: some View {
+        @Bindable var model = model
+        return Table(model.filteredAndSortedObjects, selection: $model.selectedObjectHandles) {
+            TableColumn("Name") { object in
+                HStack(spacing: 8) {
+                    Image(nsImage: NSWorkspace.shared.icon(for: object.utType))
+                        .resizable()
+                        .frame(width: 18, height: 18)
+                    Text(object.filename)
+                        .lineLimit(1)
+                }
+                .contentShape(Rectangle())
+                .onTapGesture(count: 2) {
+                    if object.isFolder {
+                        model.openFolder(object)
+                    } else {
+                        model.selectedObjectHandles = [object.handle]
+                        model.previewSelectedObject()
+                    }
+                }
+                .contextMenu { objectContextMenu(for: object) }
+            }
+            .width(min: 220, ideal: 320)
+
+            TableColumn("Date Modified") { object in
+                Text(object.modificationDate?.formatted(date: .abbreviated, time: .shortened) ?? "—")
+                    .foregroundStyle(.secondary)
+            }
+            .width(min: 140, ideal: 170)
+
+            TableColumn("Size") { object in
+                Text(object.isFolder ? "—" : ByteCountFormatter.string(fromByteCount: Int64(clamping: object.size), countStyle: .file))
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+            }
+            .width(min: 80, ideal: 100)
+
+            TableColumn("Kind") { object in
+                Text(object.isFolder ? "Folder" : (object.utType.localizedDescription ?? "File"))
+                    .foregroundStyle(.secondary)
+            }
+            .width(min: 100, ideal: 130)
+        }
+    }
+
+    private var iconGridView: some View {
+        ScrollView {
+            LazyVGrid(columns: gridColumns, spacing: 18) {
+                ForEach(model.filteredAndSortedObjects) { object in
+                    let isSelected = model.selectedObjectHandles.contains(object.handle)
+                    VStack(spacing: 6) {
+                        Image(nsImage: NSWorkspace.shared.icon(for: object.utType))
+                            .resizable()
+                            .aspectRatio(contentMode: .fit)
+                            .frame(width: 56, height: 56)
+                        Text(object.filename)
+                            .font(.caption)
+                            .multilineTextAlignment(.center)
+                            .lineLimit(2)
+                    }
+                    .padding(8)
+                    .frame(maxWidth: .infinity)
+                    .background(isSelected ? Color.accentColor.opacity(0.2) : Color.clear, in: RoundedRectangle(cornerRadius: 8))
+                    .onTapGesture(count: 2) {
+                        if object.isFolder {
+                            model.openFolder(object)
+                        } else {
+                            model.selectedObjectHandles = [object.handle]
+                            model.previewSelectedObject()
+                        }
+                    }
+                    .onTapGesture {
+                        model.selectedObjectHandles = [object.handle]
+                    }
+                    .contextMenu { objectContextMenu(for: object) }
+                }
+            }
+            .padding(16)
+        }
+    }
+
+    @ViewBuilder
+    private func objectContextMenu(for object: MTPObject) -> some View {
+        if object.isFolder {
+            Button("Open Folder") {
+                model.openFolder(object)
+            }
+        } else {
+            Button("Quick Look") {
+                model.selectedObjectHandles = [object.handle]
+                model.previewSelectedObject()
+            }
+            Button("Download to Downloads") {
+                model.enqueueDownloads(for: [object])
+            }
+        }
+        Divider()
+        Button("Delete", role: .destructive) {
+            model.selectedObjectHandles = [object.handle]
+            model.deleteSelectedObjects()
+        }
+    }
+}

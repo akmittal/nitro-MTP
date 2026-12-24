@@ -1,0 +1,94 @@
+import NitroMTPCore
+import SwiftUI
+
+struct BrowserToolbar: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        @Bindable var model = model
+        HStack(spacing: 10) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 4) {
+                    ForEach(Array(model.breadcrumbs.enumerated()), id: \.element.id) { index, crumb in
+                        if index > 0 {
+                            Image(systemName: "chevron.right")
+                                .font(.caption2)
+                                .foregroundStyle(.tertiary)
+                        }
+                        Button(crumb.name) {
+                            model.navigateToBreadcrumb(crumb)
+                        }
+                        .buttonStyle(.plain)
+                        .fontWeight(index == model.breadcrumbs.count - 1 ? .semibold : .regular)
+                        .foregroundStyle(index == model.breadcrumbs.count - 1 ? .primary : .secondary)
+                    }
+                }
+            }
+
+            Spacer()
+
+            if model.isLoadingDirectory {
+                ProgressView()
+                    .controlSize(.small)
+            }
+
+            TextField("Search", text: $model.searchQuery)
+                .textFieldStyle(.roundedBorder)
+                .frame(width: 170)
+
+            Picker("View", selection: $model.viewMode) {
+                Image(systemName: "list.bullet").tag(BrowserViewMode.list)
+                Image(systemName: "square.grid.2x2").tag(BrowserViewMode.icons)
+            }
+            .pickerStyle(.segmented)
+            .frame(width: 72)
+
+            Button {
+                model.newFolderName = ""
+                model.showNewFolderSheet = true
+            } label: {
+                Image(systemName: "folder.badge.plus")
+            }
+            .help("New Folder (⇧⌘N)")
+            .disabled(model.selectedStorageID == nil)
+
+            Button {
+                model.refreshCurrentDirectory()
+            } label: {
+                Image(systemName: "arrow.clockwise")
+            }
+            .help("Refresh (⌘R)")
+            .disabled(model.selectedStorageID == nil)
+
+            Button {
+                model.showDualPane.toggle()
+            } label: {
+                Image(systemName: "rectangle.split.2x1")
+            }
+            .help("Toggle Dual Pane (⌘D)")
+
+            Button {
+                model.showInspector.toggle()
+            } label: {
+                Image(systemName: "info.circle")
+            }
+            .help("Get Info (⌘I)")
+
+            Button {
+                model.showTransfersDrawer.toggle()
+            } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: "arrow.up.arrow.down.circle")
+                    if model.transferSnapshot.activeCount > 0 {
+                        Text("\(model.transferSnapshot.activeCount)")
+                            .font(.caption2.monospacedDigit())
+                    }
+                }
+            }
+            .help("Show/Hide Transfers (⌥⌘T)")
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(.bar)
+    }
+}
