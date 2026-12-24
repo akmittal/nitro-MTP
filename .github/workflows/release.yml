@@ -1,0 +1,100 @@
+name: Build and Release Nitro MTP
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version tag (e.g. v1.0.0)"
+        required: true
+        default: "v1.0.0"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build macOS App & Publish Release
+    runs-on: macos-15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Select Xcode / Swift 6
+        run: |
+          swift --version
+          xcodebuild -version
+
+      - name: Run NitroMTPCore unit tests
+        run: swift test --package-path Packages/NitroMTPCore
+
+      - name: Determine release version
+        id: version
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TAG="${{ github.event.inputs.version }}"
+          else
+            TAG="${GITHUB_REF_NAME}"
+          fi
+          CLEAN="${TAG#v}"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "clean=$CLEAN" >> "$GITHUB_OUTPUT"
+
+      - name: Build Universal Release binary (arm64 + x86_64)
+        run: swift build -c release --arch arm64 --arch x86_64
+
+      - name: Package NitroMTP.app bundle
+        run: |
+          APP_DIR="dist/NitroMTP.app"
+          rm -rf dist
+          mkdir -p "$APP_DIR/Contents/MacOS" "$APP_DIR/Contents/Resources"
+
+          # Copy compiled binary
+          BIN_PATH=".build/apple/Products/Release/NitroMTP"
+          if [ ! -f "$BIN_PATH" ]; then
+            BIN_PATH=".build/release/NitroMTP"
+          fi
+          cp "$BIN_PATH" "$APP_DIR/Contents/MacOS/NitroMTP"
+          chmod +x "$APP_DIR/Contents/MacOS/NitroMTP"
+
+          # Copy Info.plist and stamp version / executable name
+          cp NitroMTP/Info.plist "$APP_DIR/Contents/Info.plist"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleExecutable NitroMTP" "$APP_DIR/Contents/Info.plist"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString ${{ steps.version.outputs.clean }}" "$APP_DIR/Contents/Info.plist"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion ${GITHUB_RUN_NUMBER}" "$APP_DIR/Contents/Info.plist"
+
+          # Copy app icon and SwiftPM resource bundle
+          cp NitroMTP/Assets/AppIcon.icns "$APP_DIR/Contents/Resources/AppIcon.icns"
+          BUNDLE_DIR="$(find .build -maxdepth 5 -type d -name 'NitroMTPWorkspace_NitroMTP.bundle' | head -n 1 || true)"
+          if [ -n "$BUNDLE_DIR" ]; then
+            cp -R "$BUNDLE_DIR" "$APP_DIR/Contents/Resources/"
+          fi
+
+          # Ad-hoc sign so macOS doesn't report the bundle as damaged
+          codesign --force --deep --sign - "$APP_DIR"
+
+      - name: Create macOS DMG
+        run: |
+          DMG_NAME="NitroMTP-${{ steps.version.outputs.tag }}-macOS.dmg"
+          mkdir -p dist/dmg-staging
+          cp -R dist/NitroMTP.app dist/dmg-staging/
+          ln -s /Applications dist/dmg-staging/Applications
+          hdiutil create \
+            -volname "Nitro MTP" \
+            -srcfolder dist/dmg-staging \
+            -ov \
+            -format UDZO \
+            "dist/${DMG_NAME}"
+          rm -rf dist/dmg-staging
+          ls -lh "dist/${DMG_NAME}"
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.version.outputs.tag }}
+          name: "Nitro MTP ${{ steps.version.outputs.tag }}"
+          generate_release_notes: true
+          files: dist/NitroMTP-${{ steps.version.outputs.tag }}-macOS.dmg
