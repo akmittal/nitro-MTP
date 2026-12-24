@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="NitroMTP/Assets/AppIcon.png" alt="Nitro MTP icon" width="144" height="144" />
+</p>
+
 # Nitro MTP
 
 A fast, reliable, native macOS Android file transfer app built with **Swift 6**, **SwiftUI/AppKit**, and a pure Swift **MTP 1.1** engine over Apple's **`IOUSBHost`** framework — with zero external dylibs or `libmtp` dependencies.

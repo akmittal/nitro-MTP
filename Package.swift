@@ -23,6 +23,9 @@ let package = Package(
             exclude: [
                 "Info.plist",
                 "NitroMTP.entitlements"
+            ],
+            resources: [
+                .copy("Assets")
             ]
         )
     ]

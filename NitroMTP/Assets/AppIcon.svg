@@ -1,0 +1,143 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg width="1024" height="1024" viewBox="0 0 1024 1024" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <!-- macOS Squircle Background Gradient -->
+    <linearGradient id="bgGrad" x1="150" y1="100" x2="880" y2="924" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0EA5E9"/>
+      <stop offset="46%" stop-color="#2563EB"/>
+      <stop offset="100%" stop-color="#0B1224"/>
+    </linearGradient>
+
+    <!-- Luminous Top-Left Specular Glow -->
+    <radialGradient id="topGlow" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse"
+                    gradientTransform="translate(290 190) rotate(42) scale(660 540)">
+      <stop offset="0%" stop-color="#67E8F9" stop-opacity="0.58"/>
+      <stop offset="52%" stop-color="#3B82F6" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#0F172A" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Bottom Ambient Teal Glow -->
+    <radialGradient id="bottomGlow" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse"
+                    gradientTransform="translate(765 825) rotate(-135) scale(480 400)">
+      <stop offset="0%" stop-color="#2DD4BF" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#0F172A" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Inner Glass Border Gradient -->
+    <linearGradient id="rimGrad" x1="120" y1="100" x2="900" y2="924" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.62"/>
+      <stop offset="50%" stop-color="#FFFFFF" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#67E8F9" stop-opacity="0.32"/>
+    </linearGradient>
+
+    <!-- Phone Body Gradient -->
+    <linearGradient id="phoneBody" x1="185" y1="264" x2="420" y2="760" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.98"/>
+      <stop offset="100%" stop-color="#C7DFFB" stop-opacity="0.92"/>
+    </linearGradient>
+
+    <!-- Phone Screen Gradient -->
+    <linearGradient id="phoneScreen" x1="205" y1="286" x2="400" y2="740" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1E3A8A"/>
+      <stop offset="55%" stop-color="#1D4ED8"/>
+      <stop offset="100%" stop-color="#0E7490"/>
+    </linearGradient>
+
+    <!-- Mac Drive/Display Tile Gradient -->
+    <linearGradient id="macBody" x1="600" y1="294" x2="840" y2="728" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#E0F2FE" stop-opacity="0.30"/>
+      <stop offset="100%" stop-color="#93C5FD" stop-opacity="0.12"/>
+    </linearGradient>
+
+    <linearGradient id="macRim" x1="600" y1="294" x2="840" y2="728" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.72"/>
+      <stop offset="100%" stop-color="#BAE6FD" stop-opacity="0.22"/>
+    </linearGradient>
+
+    <!-- Nitro Bolt Gradient -->
+    <linearGradient id="nitroGrad" x1="450" y1="360" x2="585" y2="665" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FEF08A"/>
+      <stop offset="46%" stop-color="#FACC15"/>
+      <stop offset="100%" stop-color="#F97316"/>
+    </linearGradient>
+
+    <!-- Soft Drop Shadows -->
+    <filter id="cardShadow" x="140" y="210" width="760" height="630" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="18" stdDeviation="18" flood-color="#020617" flood-opacity="0.36"/>
+    </filter>
+
+    <filter id="boltGlow" x="390" y="300" width="260" height="430" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="10" stdDeviation="18" flood-color="#F59E0B" flood-opacity="0.52"/>
+      <feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#020617" flood-opacity="0.40"/>
+    </filter>
+
+    <!-- Squircle Clip Path (macOS Big Sur / Sonoma 824x824 grid with 185px corner radius) -->
+    <clipPath id="squircleClip">
+      <rect x="100" y="100" width="824" height="824" rx="185" ry="185"/>
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#squircleClip)">
+    <rect x="100" y="100" width="824" height="824" fill="url(#bgGrad)"/>
+    <rect x="100" y="100" width="824" height="824" fill="url(#topGlow)"/>
+    <rect x="100" y="100" width="824" height="824" fill="url(#bottomGlow)"/>
+
+    <!-- Subtle orbital speed rings -->
+    <circle cx="512" cy="512" r="345" stroke="#FFFFFF" stroke-opacity="0.06" stroke-width="2"/>
+    <circle cx="512" cy="512" r="245" stroke="#67E8F9" stroke-opacity="0.09" stroke-width="1.5"/>
+
+    <!-- Delicate diagonal glass sheen -->
+    <path d="M100 100 L640 100 L100 640 Z" fill="#FFFFFF" fill-opacity="0.055"/>
+
+    <g filter="url(#cardShadow)">
+      <!-- Right Frosted Glass Tile (Mac / Storage Volume) -->
+      <rect x="602" y="294" width="236" height="436" rx="44" fill="url(#macBody)" stroke="url(#macRim)" stroke-width="3"/>
+      <!-- Mac header bars -->
+      <rect x="640" y="358" width="158" height="15" rx="7.5" fill="#FFFFFF" fill-opacity="0.30"/>
+      <rect x="640" y="390" width="106" height="11" rx="5.5" fill="#FFFFFF" fill-opacity="0.18"/>
+      <!-- Mac file cards -->
+      <rect x="640" y="450" width="158" height="58" rx="16" fill="#FFFFFF" fill-opacity="0.15"/>
+      <rect x="660" y="472" width="66" height="14" rx="7" fill="#E0F2FE" fill-opacity="0.78"/>
+      <circle cx="772" cy="479" r="9.5" fill="#67E8F9" fill-opacity="0.88"/>
+      <rect x="640" y="526" width="158" height="58" rx="16" fill="#FFFFFF" fill-opacity="0.10"/>
+      <rect x="660" y="548" width="88" height="14" rx="7" fill="#E0F2FE" fill-opacity="0.50"/>
+      <!-- Bottom LED pill -->
+      <rect x="692" y="676" width="56" height="9" rx="4.5" fill="#67E8F9" fill-opacity="0.80"/>
+
+      <!-- Left Sleek Glass Smartphone (Android Pixel-style) -->
+      <rect x="186" y="264" width="236" height="496" rx="50" fill="url(#phoneBody)"/>
+      <rect x="199" y="278" width="210" height="468" rx="39" fill="url(#phoneScreen)"/>
+      <!-- Camera punch-hole -->
+      <circle cx="304" cy="308" r="8.5" fill="#0F172A" fill-opacity="0.88"/>
+      <circle cx="304" cy="308" r="3.2" fill="#38BDF8" fill-opacity="0.80"/>
+      <!-- Photo preview card inside screen -->
+      <rect x="224" y="356" width="160" height="114" rx="22" fill="#38BDF8" fill-opacity="0.28" stroke="#FFFFFF" stroke-opacity="0.28" stroke-width="1.5"/>
+      <circle cx="268" cy="396" r="16" fill="#FDE047" fill-opacity="0.90"/>
+      <path d="M234 452 L280 412 L314 440 L346 408 L378 452 Z" fill="#BAE6FD" fill-opacity="0.58"/>
+      <!-- Minimalist list lines -->
+      <rect x="224" y="494" width="160" height="15" rx="7.5" fill="#FFFFFF" fill-opacity="0.34"/>
+      <rect x="224" y="526" width="114" height="13" rx="6.5" fill="#FFFFFF" fill-opacity="0.22"/>
+      <rect x="224" y="556" width="136" height="13" rx="6.5" fill="#FFFFFF" fill-opacity="0.16"/>
+      <!-- Gesture bar -->
+      <rect x="266" y="714" width="76" height="7" rx="3.5" fill="#FFFFFF" fill-opacity="0.60"/>
+    </g>
+
+    <!-- Subtle top/bottom directional chevrons placed cleanly between cards & bolt -->
+    <path d="M438 358 H558 M540 338 L560 358 L540 378" stroke="#FFFFFF" stroke-opacity="0.88" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    <path d="M586 668 H466 M484 648 L464 668 L484 688" stroke="#67E8F9" stroke-opacity="0.92" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+
+    <!-- Center "Nitro" Lightning Bolt Emblem -->
+    <g filter="url(#boltGlow)">
+      <path d="M538 394 L456 522 H516 L490 630 L574 500 H514 Z"
+            fill="url(#nitroGrad)"
+            stroke="#FFFFFF"
+            stroke-opacity="0.94"
+            stroke-width="8"
+            stroke-linejoin="round"/>
+    </g>
+  </g>
+
+  <!-- Crisp macOS Inner Rim Highlight -->
+  <rect x="101.5" y="101.5" width="821" height="821" rx="183.5" ry="183.5"
+        stroke="url(#rimGrad)" stroke-width="3" fill="none"/>
+</svg>

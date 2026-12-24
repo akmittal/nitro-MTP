@@ -1,8 +1,18 @@
+import AppKit
 import SwiftUI
 
 @main
 struct NitroMTPApp: App {
     @State private var model = AppModel()
+
+    init() {
+        // Set the Dock icon when launched as a SwiftPM executable outside an .app bundle.
+        if let url = Bundle.module.url(forResource: "AppIcon", withExtension: "icns", subdirectory: "Assets")
+            ?? Bundle.module.url(forResource: "AppIcon", withExtension: "png", subdirectory: "Assets"),
+           let icon = NSImage(contentsOf: url) {
+            NSApplication.shared.applicationIconImage = icon
+        }
+    }
 
     var body: some Scene {
         WindowGroup {
