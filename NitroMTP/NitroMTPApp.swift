@@ -1,18 +1,23 @@
 import AppKit
 import SwiftUI
 
-@main
-struct NitroMTPApp: App {
-    @State private var model = AppModel()
-
-    init() {
-        // Set the Dock icon when launched as a SwiftPM executable outside an .app bundle.
-        if let url = Bundle.module.url(forResource: "AppIcon", withExtension: "icns", subdirectory: "Assets")
-            ?? Bundle.module.url(forResource: "AppIcon", withExtension: "png", subdirectory: "Assets"),
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        // Ensure a proper Dock tile and app icon even when launched as a raw SwiftPM executable.
+        NSApplication.shared.setActivationPolicy(.regular)
+        if let url = Bundle.module.url(forResource: "AppIcon", withExtension: "png", subdirectory: "Assets")
+            ?? Bundle.module.url(forResource: "AppIcon", withExtension: "icns", subdirectory: "Assets"),
            let icon = NSImage(contentsOf: url) {
             NSApplication.shared.applicationIconImage = icon
         }
+        NSApplication.shared.activate(ignoringOtherApps: true)
     }
+}
+
+@main
+struct NitroMTPApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+    @State private var model = AppModel()
 
     var body: some Scene {
         WindowGroup {
