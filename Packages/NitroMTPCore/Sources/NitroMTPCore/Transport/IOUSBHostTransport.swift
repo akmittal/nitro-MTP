@@ -165,7 +165,9 @@ public actor IOUSBHostTransport: USBTransport {
             let cls = intProperty(child, key: "bInterfaceClass")
             let sub = intProperty(child, key: "bInterfaceSubClass")
             let proto = intProperty(child, key: "bInterfaceProtocol")
-            let name = stringProperty(child, key: "USB Interface Name") ?? ""
+            let name = stringProperty(child, key: "USB Interface Name")
+                ?? stringProperty(child, key: "kUSBString")
+                ?? ""
 
             let isMTP = (cls == 0x06 && sub == 0x01 && proto == 0x01)
                 || name.localizedCaseInsensitiveContains("MTP")

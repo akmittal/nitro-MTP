@@ -40,8 +40,10 @@ struct BrowserToolbar: View {
                 Image(systemName: "list.bullet").tag(BrowserViewMode.list)
                 Image(systemName: "square.grid.2x2").tag(BrowserViewMode.icons)
             }
+            .labelsHidden()
             .pickerStyle(.segmented)
-            .frame(width: 72)
+            .frame(width: 68)
+            .help("Switch between List and Icon view")
 
             Button {
                 model.newFolderName = ""

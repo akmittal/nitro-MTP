@@ -92,10 +92,13 @@ public final class USBDeviceDiscovery: @unchecked Sendable {
                 IONotificationPortDestroy(port)
                 notificationPort = nil
             }
+            trackedDeviceEntryIDs.removeAll()
             continuation?.finish()
             continuation = nil
         }
     }
+
+    private var trackedDeviceEntryIDs: Set<UInt64> = []
 
     private func startNotifications() {
         guard let port = IONotificationPortCreate(kIOMainPortDefault) else {
@@ -108,7 +111,9 @@ public final class USBDeviceDiscovery: @unchecked Sendable {
 
         let selfPtr = Unmanaged.passUnretained(self).toOpaque()
 
-        if let addMatching = IOServiceMatching(kIOUSBHostDeviceClassName) {
+        // Match IOUSBHostInterface directly so hot-plug fires only after bInterfaceClass/SubClass/Protocol
+        // are published (avoids the race where IOUSBHostDevice registers before its child interfaces).
+        if let addMatching = IOServiceMatching(kIOUSBHostInterfaceClassName) {
             let kr = IOServiceAddMatchingNotification(
                 port,
                 kIOFirstMatchNotification,
@@ -116,13 +121,13 @@ public final class USBDeviceDiscovery: @unchecked Sendable {
                 { refCon, iterator in
                     guard let refCon else { return }
                     let discovery = Unmanaged<USBDeviceDiscovery>.fromOpaque(refCon).takeUnretainedValue()
-                    discovery.handleDevicesAdded(iterator)
+                    discovery.handleInterfacesAdded(iterator)
                 },
                 selfPtr,
                 &addedIterator
             )
             if kr == KERN_SUCCESS {
-                handleDevicesAdded(addedIterator)
+                handleInterfacesAdded(addedIterator)
             } else {
                 logger.error("IOServiceAddMatchingNotification(added) failed: \(kr)")
             }
@@ -149,13 +154,25 @@ public final class USBDeviceDiscovery: @unchecked Sendable {
         }
     }
 
-    private func handleDevicesAdded(_ iterator: io_iterator_t) {
+    private func handleInterfacesAdded(_ iterator: io_iterator_t) {
         while true {
-            let service = IOIteratorNext(iterator)
-            guard service != 0 else { break }
-            defer { IOObjectRelease(service) }
+            let interfaceService = IOIteratorNext(iterator)
+            guard interfaceService != 0 else { break }
+            defer { IOObjectRelease(interfaceService) }
 
-            guard let descriptor = inspectService(service) else { continue }
+            guard isMTPInterface(interfaceService) else { continue }
+
+            // Walk up to the owning IOUSBHostDevice so descriptor IDs match IOUSBHostTransport.
+            var parentDevice: io_registry_entry_t = 0
+            guard IORegistryEntryGetParentEntry(interfaceService, kIOServicePlane, &parentDevice) == KERN_SUCCESS else {
+                continue
+            }
+            defer { IOObjectRelease(parentDevice) }
+
+            guard let descriptor = buildDescriptor(fromDevice: parentDevice) else { continue }
+            guard !trackedDeviceEntryIDs.contains(descriptor.registryEntryID) else { continue }
+            trackedDeviceEntryIDs.insert(descriptor.registryEntryID)
+
             logger.info("Detected MTP USB device: \(descriptor.displayName, privacy: .public) (\(String(format: "%04X:%04X", descriptor.vendorID, descriptor.productID), privacy: .public))")
             continuation?.yield(.connected(descriptor))
         }
@@ -169,12 +186,14 @@ public final class USBDeviceDiscovery: @unchecked Sendable {
 
             var entryID: UInt64 = 0
             if IORegistryEntryGetRegistryEntryID(service, &entryID) == KERN_SUCCESS {
-                continuation?.yield(.disconnected(registryEntryID: entryID))
+                if trackedDeviceEntryIDs.remove(entryID) != nil {
+                    continuation?.yield(.disconnected(registryEntryID: entryID))
+                }
             }
         }
     }
 
-    private func inspectService(_ service: io_service_t) -> USBDeviceDescriptor? {
+    private func buildDescriptor(fromDevice service: io_service_t) -> USBDeviceDescriptor? {
         var entryID: UInt64 = 0
         guard IORegistryEntryGetRegistryEntryID(service, &entryID) == KERN_SUCCESS else {
             return nil
@@ -185,13 +204,8 @@ public final class USBDeviceDiscovery: @unchecked Sendable {
             return nil
         }
 
-        // Ignore Apple internal USB devices (0x05AC) quickly.
+        // Ignore Apple internal USB devices (0x05AC).
         if vendorID == 0x05AC {
-            return nil
-        }
-
-        let isMTP = hasMTPInterface(service: service)
-        guard isMTP else {
             return nil
         }
 
@@ -199,39 +213,27 @@ public final class USBDeviceDiscovery: @unchecked Sendable {
             registryEntryID: entryID,
             vendorID: vendorID,
             productID: productID,
-            manufacturer: stringProperty(service, key: "USB Vendor Name"),
-            productName: stringProperty(service, key: "USB Product Name"),
+            manufacturer: stringProperty(service, key: "USB Vendor Name")
+                ?? stringProperty(service, key: "kUSBVendorString"),
+            productName: stringProperty(service, key: "USB Product Name")
+                ?? stringProperty(service, key: "kUSBProductString"),
             serialNumber: stringProperty(service, key: "USB Serial Number")
+                ?? stringProperty(service, key: "kUSBSerialNumberString")
         )
     }
 
-    private func hasMTPInterface(service: io_service_t) -> Bool {
-        var childIterator: io_iterator_t = 0
-        guard IORegistryEntryCreateIterator(
-            service,
-            kIOServicePlane,
-            IOOptionBits(kIORegistryIterateRecursively),
-            &childIterator
-        ) == KERN_SUCCESS else {
-            return false
+    private func isMTPInterface(_ service: io_service_t) -> Bool {
+        let ifaceClass = intProperty(service, key: "bInterfaceClass")
+        let ifaceSubClass = intProperty(service, key: "bInterfaceSubClass")
+        let ifaceProtocol = intProperty(service, key: "bInterfaceProtocol")
+
+        // Standard PTP/MTP class triplet: 0x06 / 0x01 / 0x01.
+        if ifaceClass == 0x06 && ifaceSubClass == 0x01 && ifaceProtocol == 0x01 {
+            return true
         }
-        defer { IOObjectRelease(childIterator) }
 
-        while true {
-            let child = IOIteratorNext(childIterator)
-            guard child != 0 else { break }
-            defer { IOObjectRelease(child) }
-
-            let ifaceClass = intProperty(child, key: "bInterfaceClass")
-            let ifaceSubClass = intProperty(child, key: "bInterfaceSubClass")
-            let ifaceProtocol = intProperty(child, key: "bInterfaceProtocol")
-
-            // Standard PTP/MTP class triplet: 0x06 / 0x01 / 0x01.
-            if ifaceClass == 0x06 && ifaceSubClass == 0x01 && ifaceProtocol == 0x01 {
-                return true
-            }
-
-            if let ifaceName = stringProperty(child, key: "USB Interface Name"),
+        for key in ["USB Interface Name", "kUSBString"] {
+            if let ifaceName = stringProperty(service, key: key),
                ifaceName.localizedCaseInsensitiveContains("MTP") {
                 return true
             }
