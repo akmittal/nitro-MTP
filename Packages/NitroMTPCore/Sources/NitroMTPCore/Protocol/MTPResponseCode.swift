@@ -13,6 +13,7 @@ public enum MTPResponseCode: UInt16, Sendable, CaseIterable {
     case accessDenied = 0x200F
     case storeNotAvailable = 0x2013
     case deviceBusy = 0x2019
+    case sessionAlreadyOpen = 0x201E
 
     /// Converts a non-OK response code into a user-facing `MTPError`.
     public func toMTPError() -> MTPError? {
@@ -29,7 +30,7 @@ public enum MTPResponseCode: UInt16, Sendable, CaseIterable {
             return .accessDenied
         case .storeNotAvailable:
             return .deviceLocked
-        case .generalError, .operationNotSupported, .invalidObjectFormatCode, .deviceBusy:
+        case .generalError, .operationNotSupported, .invalidObjectFormatCode, .deviceBusy, .sessionAlreadyOpen:
             return .unexpectedResponse(code: rawValue)
         }
     }

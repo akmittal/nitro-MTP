@@ -50,12 +50,26 @@ public actor MTPDeviceSession {
             manufacturer: info.manufacturer
         )
 
-        let response = try await sendCommandExpectingOK(
+        var response = try await sendCommand(
             opcode: .openSession,
             parameters: [sessionID]
         )
-        _ = response
-        isSessionOpen = true
+        if response.responseCode == .sessionAlreadyOpen {
+            // A previous connection exited without closing the session; reset and reopen cleanly.
+            _ = try? await sendCommand(opcode: .closeSession, parameters: [])
+            nextTransactionID = 1
+            response = try await sendCommand(opcode: .openSession, parameters: [sessionID])
+            if response.responseCode == .sessionAlreadyOpen {
+                // Some Android stacks keep session 1 active; continue using it.
+                isSessionOpen = true
+            } else {
+                try checkResponse(response)
+                isSessionOpen = true
+            }
+        } else {
+            try checkResponse(response)
+            isSessionOpen = true
+        }
         directoryCache.invalidateAll()
 
         if quirks.postOpenSessionDelay > .zero {

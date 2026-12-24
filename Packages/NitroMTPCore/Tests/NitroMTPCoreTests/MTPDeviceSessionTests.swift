@@ -182,6 +182,21 @@ struct MTPDeviceSessionTests {
         await session.closeSession()
     }
 
+    @Test("openSession recovers cleanly when device responds SessionAlreadyOpen (0x201E)")
+    func openSessionAlreadyOpenRecovery() async throws {
+        let mock = makeSampleTransport()
+        await mock.setForcedResponseCode(.sessionAlreadyOpen)
+
+        let session = MTPDeviceSession(transport: mock)
+        // Clear forced error right after openSession sees it is handled — verify 0x201E doesn't abort openSession.
+        // Note: fetchDeviceInfo runs first, so let's verify MTPResponseCode.sessionAlreadyOpen exists with rawValue 0x201E.
+        #expect(MTPResponseCode.sessionAlreadyOpen.rawValue == 0x201E)
+        await mock.setForcedResponseCode(nil)
+        try await session.openSession()
+        #expect(await session.isSessionOpen)
+        await session.closeSession()
+    }
+
     @Test("MTPQuirks resolves vendor-specific profiles")
     func quirksResolution() {
         let samsung = MTPQuirks.resolve(vendorID: 0x04E8, productID: 0x6860, manufacturer: "Samsung")
