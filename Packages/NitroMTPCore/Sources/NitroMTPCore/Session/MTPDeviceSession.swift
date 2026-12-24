@@ -124,7 +124,9 @@ public actor MTPDeviceSession {
     public func listDirectory(
         storageID: UInt32,
         parentHandle: UInt32 = MTPObject.rootParentHandle,
-        useCache: Bool = true
+        useCache: Bool = true,
+        batchSize: Int = 50,
+        onBatch: (@Sendable ([MTPObject]) -> Void)? = nil
     ) async throws -> [MTPObject] {
         try requireOpenSession()
         if useCache, let cached = directoryCache.objects(storageID: storageID, parentHandle: parentHandle) {
@@ -143,10 +145,28 @@ public actor MTPDeviceSession {
         var objects: [MTPObject] = []
         objects.reserveCapacity(handles.count)
 
+        var pendingBatch: [MTPObject] = []
+        let firstBatchLimit = min(25, max(1, batchSize))
+        var emittedFirstBatch = false
+
         for handle in handles {
             try Task.checkCancellation()
             let object = try await getObject(handle: handle)
             objects.append(object)
+
+            if let onBatch {
+                pendingBatch.append(object)
+                let limit = emittedFirstBatch ? max(1, batchSize) : firstBatchLimit
+                if pendingBatch.count >= limit {
+                    onBatch(pendingBatch)
+                    pendingBatch.removeAll(keepingCapacity: true)
+                    emittedFirstBatch = true
+                }
+            }
+        }
+
+        if let onBatch, !pendingBatch.isEmpty {
+            onBatch(pendingBatch)
         }
 
         directoryCache.store(objects, storageID: storageID, parentHandle: parentHandle)

@@ -316,30 +316,38 @@ final class AppModel {
 
         isLoadingDirectory = true
         statusError = nil
+        currentObjects = []
 
         let task = Task { [weak self] in
+            let model = self
             do {
                 let objects = try await session.listDirectory(
                     storageID: storageID,
                     parentHandle: parentHandle,
-                    useCache: useCache
-                )
+                    useCache: useCache,
+                    batchSize: 50
+                ) { batch in
+                    Task { @MainActor in
+                        guard let model, model.currentParentHandle == parentHandle else { return }
+                        model.currentObjects.append(contentsOf: batch)
+                    }
+                }
                 guard !Task.isCancelled else { return }
                 await MainActor.run {
-                    self?.currentObjects = objects
-                    self?.isLoadingDirectory = false
+                    model?.currentObjects = objects
+                    model?.isLoadingDirectory = false
                 }
             } catch is CancellationError {
                 return
             } catch let error as MTPError {
                 await MainActor.run {
-                    self?.statusError = error
-                    self?.isLoadingDirectory = false
+                    model?.statusError = error
+                    model?.isLoadingDirectory = false
                 }
             } catch {
                 await MainActor.run {
-                    self?.statusError = .localIOError(error.localizedDescription)
-                    self?.isLoadingDirectory = false
+                    model?.statusError = .localIOError(error.localizedDescription)
+                    model?.isLoadingDirectory = false
                 }
             }
         }
