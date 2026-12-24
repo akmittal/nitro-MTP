@@ -85,12 +85,14 @@ public actor TransferQueueEngine {
     public func snapshots() -> AsyncStream<TransferQueueSnapshot> {
         let id = UUID()
         let initial = currentSnapshot()
-        return AsyncStream { [weak self] continuation in
+        return AsyncStream { continuation in
             continuation.yield(initial)
+            self.addContinuation(id: id, continuation: continuation)
             continuation.onTermination = { [weak self] _ in
-                Task { await self?.removeContinuation(id: id) }
+                Task { [weak self] in
+                    await self?.removeContinuation(id: id)
+                }
             }
-            Task { await self?.addContinuation(id: id, continuation: continuation) }
         }
     }
 
