@@ -42,6 +42,26 @@ struct NitroMTPApp: App {
             }
 
             CommandMenu("File Actions") {
+                Button("Open Selected Folder") {
+                    model.openSelectedFolder()
+                }
+                .keyboardShortcut(.return, modifiers: [])
+                .disabled(model.selectedObjects.first?.isFolder != true)
+
+                Button("Enclosing Folder") {
+                    model.navigateUp()
+                }
+                .keyboardShortcut(.upArrow, modifiers: .command)
+                .disabled(model.breadcrumbs.count <= 1)
+
+                Button("Rename…") {
+                    if let target = model.selectedObjects.first {
+                        model.beginRename(target)
+                    }
+                }
+                .keyboardShortcut("e", modifiers: .command)
+                .disabled(model.selectedObjects.count != 1)
+
                 Button("Delete Selected") {
                     model.deleteSelectedObjects()
                 }
@@ -60,6 +80,17 @@ struct NitroMTPApp: App {
                 .keyboardShortcut("i", modifiers: .command)
 
                 Divider()
+
+                Button("Select All") {
+                    model.selectAllVisible()
+                }
+                .keyboardShortcut("a", modifiers: .command)
+                .disabled(model.filteredAndSortedObjects.isEmpty)
+
+                Button("Find") {
+                    model.focusSearch()
+                }
+                .keyboardShortcut("f", modifiers: .command)
 
                 Button("Refresh") {
                     model.refreshCurrentDirectory()

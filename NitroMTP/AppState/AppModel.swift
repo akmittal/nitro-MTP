@@ -57,6 +57,9 @@ final class AppModel {
     var sortField: BrowserSortField = .name
     var sortAscending = true
     var isLoadingDirectory = false
+    var loadingProgressLoaded = 0
+    var loadingProgressTotal = 0
+    var searchFocusToken = 0
     var statusError: MTPError?
 
     // MARK: - Layout & Sheets
@@ -65,6 +68,9 @@ final class AppModel {
     var showInspector = false
     var showNewFolderSheet = false
     var newFolderName = ""
+    var showRenameSheet = false
+    var renameTarget: MTPObject?
+    var renameText = ""
     var pendingConflict: TransferConflict?
     var applyConflictToAll = false
     private var conflictContinuation: CheckedContinuation<ConflictResolution, Never>?
@@ -293,6 +299,32 @@ final class AppModel {
         Task { await loadCurrentDirectory(useCache: true) }
     }
 
+    func navigateUp() {
+        guard breadcrumbs.count > 1 else { return }
+        breadcrumbs.removeLast()
+        selectedObjectHandles = []
+        Task { await loadCurrentDirectory(useCache: true) }
+    }
+
+    func openSelectedFolder() {
+        guard let first = selectedObjects.first, first.isFolder else { return }
+        openFolder(first)
+    }
+
+    func selectAllVisible() {
+        selectedObjectHandles = Set(filteredAndSortedObjects.map(\.handle))
+    }
+
+    func focusSearch() {
+        searchFocusToken += 1
+    }
+
+    func cancelDirectoryLoad() {
+        directoryLoadTask?.cancel()
+        directoryLoadTask = nil
+        isLoadingDirectory = false
+    }
+
     func navigateToFavorite(_ folderName: String) {
         guard let storageID = selectedStorageID else { return }
         Task {
@@ -325,6 +357,8 @@ final class AppModel {
         let parentHandle = currentParentHandle
 
         isLoadingDirectory = true
+        loadingProgressLoaded = 0
+        loadingProgressTotal = 0
         statusError = nil
         currentObjects = []
 
@@ -336,18 +370,25 @@ final class AppModel {
                     parentHandle: parentHandle,
                     useCache: useCache,
                     batchSize: 50
-                ) { batch in
+                ) { batch, loaded, total in
                     Task { @MainActor in
                         guard let model, model.currentParentHandle == parentHandle else { return }
                         model.currentObjects.append(contentsOf: batch)
+                        model.loadingProgressLoaded = loaded
+                        model.loadingProgressTotal = total
                     }
                 }
                 guard !Task.isCancelled else { return }
                 await MainActor.run {
                     model?.currentObjects = objects
+                    model?.loadingProgressLoaded = objects.count
+                    model?.loadingProgressTotal = objects.count
                     model?.isLoadingDirectory = false
                 }
             } catch is CancellationError {
+                await MainActor.run {
+                    model?.isLoadingDirectory = false
+                }
                 return
             } catch let error as MTPError {
                 await MainActor.run {
@@ -384,6 +425,32 @@ final class AppModel {
         }
     }
 
+    func beginRename(_ object: MTPObject) {
+        renameTarget = object
+        renameText = object.filename
+        showRenameSheet = true
+    }
+
+    func commitRename() {
+        guard let target = renameTarget, let session = activeSession else { return }
+        let trimmed = renameText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, trimmed != target.filename else {
+            showRenameSheet = false
+            return
+        }
+        showRenameSheet = false
+        Task {
+            do {
+                try await session.renameObject(handle: target.handle, newName: trimmed)
+                await loadCurrentDirectory(useCache: false)
+            } catch let error as MTPError {
+                statusError = error
+            } catch {
+                statusError = .localIOError(error.localizedDescription)
+            }
+        }
+    }
+
     func deleteSelectedObjects() {
         let targets = selectedObjects
         guard !targets.isEmpty, let session = activeSession else { return }
@@ -406,20 +473,57 @@ final class AppModel {
     }
 
     func enqueueDownloads(for objects: [MTPObject], to directory: URL? = nil) {
-        guard let engine = transferEngine else { return }
+        guard let engine = transferEngine, let session = activeSession else { return }
         let targetDir = directory ?? defaultDownloadFolder
         showTransfersDrawer = true
         sessionConflictOverride = nil
         Task {
             await engine.setConflictPolicy(defaultConflictPolicy)
-            for object in objects where !object.isFolder {
-                await engine.enqueueDownload(object: object, to: targetDir)
+            for object in objects {
+                if object.isFolder {
+                    await enqueueFolderDownload(folder: object, destinationParent: targetDir, session: session, engine: engine)
+                } else {
+                    await engine.enqueueDownload(object: object, to: targetDir)
+                }
             }
         }
     }
 
+    private func enqueueFolderDownload(
+        folder: MTPObject,
+        destinationParent: URL,
+        session: MTPDeviceSession,
+        engine: TransferQueueEngine
+    ) async {
+        let localFolder = destinationParent.appendingPathComponent(folder.filename, isDirectory: true)
+        try? FileManager.default.createDirectory(at: localFolder, withIntermediateDirectories: true)
+        guard let children = try? await session.listDirectory(
+            storageID: folder.storageID,
+            parentHandle: folder.handle,
+            useCache: true
+        ) else { return }
+
+        for child in children {
+            if child.isFolder {
+                await enqueueFolderDownload(folder: child, destinationParent: localFolder, session: session, engine: engine)
+            } else {
+                await engine.enqueueDownload(object: child, to: localFolder)
+            }
+        }
+    }
+
+    func downloadWithFolderPicker(for objects: [MTPObject]) {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.canCreateDirectories = true
+        panel.prompt = "Download Here"
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        enqueueDownloads(for: objects, to: url)
+    }
+
     func enqueueUploads(from urls: [URL], parentHandle: UInt32? = nil) {
-        guard let engine = transferEngine, let storageID = selectedStorageID else { return }
+        guard let engine = transferEngine, let session = activeSession, let storageID = selectedStorageID else { return }
         let targetParent = parentHandle ?? currentParentHandle
         showTransfersDrawer = true
         sessionConflictOverride = nil
@@ -427,11 +531,49 @@ final class AppModel {
             await engine.setConflictPolicy(defaultConflictPolicy)
             for url in urls {
                 var isDir: ObjCBool = false
-                if FileManager.default.fileExists(atPath: url.path, isDirectory: &isDir), !isDir.boolValue {
+                guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDir) else { continue }
+                if isDir.boolValue {
+                    await enqueueFolderUpload(localFolder: url, storageID: storageID, parentHandle: targetParent, session: session, engine: engine)
+                } else {
                     await engine.enqueueUpload(fileURL: url, storageID: storageID, parentHandle: targetParent)
                 }
             }
         }
+    }
+
+    private func enqueueFolderUpload(
+        localFolder: URL,
+        storageID: UInt32,
+        parentHandle: UInt32,
+        session: MTPDeviceSession,
+        engine: TransferQueueEngine
+    ) async {
+        guard let remoteFolderHandle = try? await session.createDirectory(
+            name: localFolder.lastPathComponent,
+            storageID: storageID,
+            parentHandle: parentHandle
+        ) else { return }
+
+        let children = (try? FileManager.default.contentsOfDirectory(
+            at: localFolder,
+            includingPropertiesForKeys: [.isDirectoryKey],
+            options: [.skipsHiddenFiles]
+        )) ?? []
+
+        for child in children {
+            var isDir: ObjCBool = false
+            guard FileManager.default.fileExists(atPath: child.path, isDirectory: &isDir) else { continue }
+            if isDir.boolValue {
+                await enqueueFolderUpload(localFolder: child, storageID: storageID, parentHandle: remoteFolderHandle, session: session, engine: engine)
+            } else {
+                await engine.enqueueUpload(fileURL: child, storageID: storageID, parentHandle: remoteFolderHandle)
+            }
+        }
+    }
+
+    func exportForDrag(object: MTPObject) async throws -> URL {
+        guard let session = activeSession else { throw MTPError.sessionNotOpen }
+        return try await previewCache.fetchPreview(for: object, using: session)
     }
 
     func pauseTransfers() {

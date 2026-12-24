@@ -126,7 +126,7 @@ public actor MTPDeviceSession {
         parentHandle: UInt32 = MTPObject.rootParentHandle,
         useCache: Bool = true,
         batchSize: Int = 50,
-        onBatch: (@Sendable ([MTPObject]) -> Void)? = nil
+        onBatch: (@Sendable ([MTPObject], Int, Int) -> Void)? = nil
     ) async throws -> [MTPObject] {
         try requireOpenSession()
         if useCache, let cached = directoryCache.objects(storageID: storageID, parentHandle: parentHandle) {
@@ -141,9 +141,10 @@ public actor MTPDeviceSession {
 
         var reader = MTPBinaryReader(data: handlesData)
         let handles = try reader.readUInt32Array()
+        let totalCount = handles.count
 
         var objects: [MTPObject] = []
-        objects.reserveCapacity(handles.count)
+        objects.reserveCapacity(totalCount)
 
         var pendingBatch: [MTPObject] = []
         let firstBatchLimit = min(25, max(1, batchSize))
@@ -158,7 +159,7 @@ public actor MTPDeviceSession {
                 pendingBatch.append(object)
                 let limit = emittedFirstBatch ? max(1, batchSize) : firstBatchLimit
                 if pendingBatch.count >= limit {
-                    onBatch(pendingBatch)
+                    onBatch(pendingBatch, objects.count, totalCount)
                     pendingBatch.removeAll(keepingCapacity: true)
                     emittedFirstBatch = true
                 }
@@ -166,7 +167,7 @@ public actor MTPDeviceSession {
         }
 
         if let onBatch, !pendingBatch.isEmpty {
-            onBatch(pendingBatch)
+            onBatch(pendingBatch, objects.count, totalCount)
         }
 
         directoryCache.store(objects, storageID: storageID, parentHandle: parentHandle)

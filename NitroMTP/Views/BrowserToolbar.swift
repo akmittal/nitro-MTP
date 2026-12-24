@@ -3,10 +3,21 @@ import SwiftUI
 
 struct BrowserToolbar: View {
     @Environment(AppModel.self) private var model
+    @FocusState private var isSearchFocused: Bool
 
     var body: some View {
         @Bindable var model = model
         HStack(spacing: 10) {
+            if model.breadcrumbs.count > 1 {
+                Button {
+                    model.navigateUp()
+                } label: {
+                    Image(systemName: "chevron.left")
+                }
+                .buttonStyle(.borderless)
+                .help("Enclosing Folder (⌘↑)")
+            }
+
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 4) {
                     ForEach(Array(model.breadcrumbs.enumerated()), id: \.element.id) { index, crumb in
@@ -28,13 +39,36 @@ struct BrowserToolbar: View {
             Spacer()
 
             if model.isLoadingDirectory {
-                ProgressView()
-                    .controlSize(.small)
+                HStack(spacing: 6) {
+                    ProgressView()
+                        .controlSize(.small)
+                    if model.loadingProgressTotal > 0 {
+                        Text("Loading \(model.loadingProgressLoaded) / \(model.loadingProgressTotal)…")
+                            .font(.caption.monospacedDigit())
+                            .foregroundStyle(.secondary)
+                    } else {
+                        Text("Loading…")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    Button {
+                        model.cancelDirectoryLoad()
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundStyle(.secondary)
+                    }
+                    .buttonStyle(.plain)
+                    .help("Cancel loading")
+                }
             }
 
             TextField("Search", text: $model.searchQuery)
                 .textFieldStyle(.roundedBorder)
                 .frame(width: 170)
+                .focused($isSearchFocused)
+                .onChange(of: model.searchFocusToken) { _, _ in
+                    isSearchFocused = true
+                }
 
             Picker("View", selection: $model.viewMode) {
                 Image(systemName: "list.bullet").tag(BrowserViewMode.list)

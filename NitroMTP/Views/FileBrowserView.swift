@@ -180,10 +180,32 @@ struct FileBrowserView: View {
                         model.selectedObjectHandles = [object.handle]
                     }
                     .contextMenu { objectContextMenu(for: object) }
+                    .onDrag { makeDragProvider(for: object) }
                 }
             }
             .padding(16)
         }
+    }
+
+    private func makeDragProvider(for object: MTPObject) -> NSItemProvider {
+        let provider = NSItemProvider()
+        guard !object.isFolder else { return provider }
+        provider.suggestedName = object.filename
+        let utType = object.utType
+        provider.registerFileRepresentation(forTypeIdentifier: utType.identifier, fileOptions: [], visibility: .all) { completion in
+            let progress = Progress(totalUnitCount: 1)
+            Task {
+                do {
+                    let url = try await model.exportForDrag(object: object)
+                    progress.completedUnitCount = 1
+                    completion(url, false, nil)
+                } catch {
+                    completion(nil, false, error)
+                }
+            }
+            return progress
+        }
+        return provider
     }
 
     @ViewBuilder
@@ -191,6 +213,12 @@ struct FileBrowserView: View {
         if object.isFolder {
             Button("Open Folder") {
                 model.openFolder(object)
+            }
+            Button("Download Folder to Downloads") {
+                model.enqueueDownloads(for: [object])
+            }
+            Button("Download Folder to…") {
+                model.downloadWithFolderPicker(for: [object])
             }
         } else {
             Button("Quick Look") {
@@ -200,6 +228,17 @@ struct FileBrowserView: View {
             Button("Download to Downloads") {
                 model.enqueueDownloads(for: [object])
             }
+            Button("Download to…") {
+                model.downloadWithFolderPicker(for: [object])
+            }
+        }
+        Divider()
+        Button("Rename…") {
+            model.beginRename(object)
+        }
+        Button("Get Info") {
+            model.selectedObjectHandles = [object.handle]
+            model.showInspector = true
         }
         Divider()
         Button("Delete", role: .destructive) {

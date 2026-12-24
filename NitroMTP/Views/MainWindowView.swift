@@ -56,6 +56,27 @@ struct MainWindowView: View {
             }
             .padding(20)
         }
+        .sheet(isPresented: $model.showRenameSheet) {
+            VStack(alignment: .leading, spacing: 14) {
+                Text("Rename")
+                    .font(.headline)
+                TextField("New name", text: $model.renameText)
+                    .textFieldStyle(.roundedBorder)
+                    .frame(width: 300)
+                HStack {
+                    Spacer()
+                    Button("Cancel") {
+                        model.showRenameSheet = false
+                    }
+                    Button("Rename") {
+                        model.commitRename()
+                    }
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(model.renameText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+            }
+            .padding(20)
+        }
         .sheet(item: $model.pendingConflict) { conflict in
             ConflictResolutionSheet(conflict: conflict)
         }

@@ -63,27 +63,47 @@ struct InspectorView: View {
                     Divider()
 
                     if object.isFolder {
-                        Button {
-                            model.openFolder(object)
-                        } label: {
-                            Label("Open Folder", systemImage: "folder")
-                                .frame(maxWidth: .infinity)
-                        }
-                        .controlSize(.small)
-                    } else {
                         HStack(spacing: 8) {
                             Button {
-                                model.previewSelectedObject()
+                                model.openFolder(object)
                             } label: {
-                                Label("Preview", systemImage: "eye")
+                                Label("Open", systemImage: "folder")
                                     .frame(maxWidth: .infinity)
                             }
                             .controlSize(.small)
 
                             Button {
-                                model.enqueueDownloads(for: [object])
+                                model.beginRename(object)
                             } label: {
-                                Label("Download", systemImage: "arrow.down.circle")
+                                Label("Rename", systemImage: "pencil")
+                                    .frame(maxWidth: .infinity)
+                            }
+                            .controlSize(.small)
+                        }
+                    } else {
+                        VStack(spacing: 8) {
+                            HStack(spacing: 8) {
+                                Button {
+                                    model.previewSelectedObject()
+                                } label: {
+                                    Label("Preview", systemImage: "eye")
+                                        .frame(maxWidth: .infinity)
+                                }
+                                .controlSize(.small)
+
+                                Button {
+                                    model.enqueueDownloads(for: [object])
+                                } label: {
+                                    Label("Download", systemImage: "arrow.down.circle")
+                                        .frame(maxWidth: .infinity)
+                                }
+                                .controlSize(.small)
+                            }
+
+                            Button {
+                                model.beginRename(object)
+                            } label: {
+                                Label("Rename…", systemImage: "pencil")
                                     .frame(maxWidth: .infinity)
                             }
                             .controlSize(.small)

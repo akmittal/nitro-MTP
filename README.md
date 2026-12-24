@@ -17,7 +17,7 @@ A fast, reliable, native macOS Android file transfer app built with **Swift 6**,
 - **Constant-Memory Streaming** — Fixed 2 MB chunked streaming for uploads and downloads with atomic `.nitromtp.part` staging and automatic cleanup on error or cancellation.
 - **Zero-Length Packet (ZLP) & Stall Recovery** — Handles exact USB packet-size boundaries, bounded pipe-stall retries, and automatic `SessionAlreadyOpen (0x201E)` recovery.
 - **USB Conflict Doctor** — Detects competing macOS processes (`PTPCamera`, `Android File Transfer Agent`, `Image Capture`, etc.) and offers one-click release.
-- **Native macOS UI** — `NavigationSplitView` sidebar with storage usage bars and quick favorites, List/Icon browser modes, sortable columns, search, dual-pane Mac ↔ Android mode, Inspector, Quick Look (`Space`), Finder drag-and-drop, and a collapsible Transfers drawer with speed, ETA, pause/resume, retry, and conflict resolution sheet.
+- **Native macOS UI** — `NavigationSplitView` sidebar with storage usage bars and quick favorites, List/Icon browser modes, sortable columns & toolbar sort menu, progressive folder loading with live item counter and cancel button, live search (`⌘F`), rename (`⌘E`), recursive folder upload/download, dual-pane Mac ↔ Android mode, Finder-style Inspector with collapsible Technical Details, Quick Look (`Space`), two-way Finder drag-and-drop, and a collapsible Transfers drawer with speed, ETA, pause/resume, retry, and conflict resolution sheet.
 - **Sleep Prevention** — Automatically holds an `IOPMAssertion` while transfers are active so idle sleep doesn't drop USB bulk transfers.
 
 ## Requirements
@@ -72,16 +72,21 @@ swift test --package-path Packages/NitroMTPCore --sanitize=thread
 | Action | Shortcut |
 | --- | --- |
 | New Folder | `⇧⌘N` |
+| Open Selected Folder | `Return` |
+| Enclosing Folder | `⌘↑` |
+| Rename Selected | `⌘E` |
 | Delete Selected | `⌘⌫` |
 | Quick Look | `Space` |
 | Get Info | `⌘I` |
+| Select All | `⌘A` |
+| Find | `⌘F` |
 | Refresh | `⌘R` |
 | Show / Hide Transfers | `⌥⌘T` |
 | Toggle Dual Pane | `⌘D` |
 
 ## Tested Devices
 
-- Google Pixel 10 Pro XL (`0x18D1:0x4EE1`) on macOS
+- Google Pixel 10 Pro XL (`0x18D1:0x4EE1`) on macOS — discovery, session recovery (`0x201E`), browsing, progressive loading, upload & download transfers verified.
 
 ## Troubleshooting
 

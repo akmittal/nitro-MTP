@@ -449,8 +449,22 @@ Test every item below across at least Pixel (stock Android), Samsung (One UI), a
 
 ---
 
-## 5. Phase 2 Roadmap (Post-v1.0)
+## 5. Status & Phase 2 Roadmap
 
+### Completed Quick Wins (Post-v1.0)
+- [x] `IOUSBHostInterface` race-free discovery + `kUSBString` fallback (verified on Pixel 10 Pro XL)
+- [x] Automatic `SessionAlreadyOpen (0x201E)` recovery in `MTPDeviceSession.openSession()`
+- [x] Combined 12-byte MTP `Data` header with first upload chunk & 64 KB aligned bulk-IN reads
+- [x] Progressive batch loading for large folders with live `Loaded / Total` counter and Cancel button
+- [x] Clickable column-header & toolbar sorting (Name, Date Modified, Size, Kind)
+- [x] Finder-style Inspector with collapsible Technical Details & quick actions
+- [x] Rename UI (context menu, inspector, and `⌘E` sheet)
+- [x] Recursive folder upload & download + `"Download to…"` folder picker
+- [x] Nitro MTP → Finder drag-out (`NSItemProvider` file representation)
+- [x] Keyboard shortcuts (`Return` open folder, `⌘↑` enclosing folder, `⌘A` select all, `⌘F` focus search)
+- [x] macOS squircle vector app icon, `.icns` bundle, and GitHub Actions release DMG workflow
+
+### Phase 2 Roadmap
 - **Wireless Transfer:** Optional Wi-Fi mode via local HTTP/WebSocket companion or ADB over Wi-Fi pairing.
 - **One-Click Incremental Backup:** Sync `DCIM/Camera` or selected folders to Mac, skipping already-backed-up items.
 - **Menu Bar Quick Drop:** Drop files onto menu bar icon to send directly to phone's `Download` folder.
