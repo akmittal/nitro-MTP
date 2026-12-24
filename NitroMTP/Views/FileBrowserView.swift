@@ -73,8 +73,8 @@ struct FileBrowserView: View {
 
     private var listView: some View {
         @Bindable var model = model
-        return Table(model.filteredAndSortedObjects, selection: $model.selectedObjectHandles) {
-            TableColumn("Name") { object in
+        return Table(model.filteredAndSortedObjects, selection: $model.selectedObjectHandles, sortOrder: sortOrderBinding) {
+            TableColumn("Name", value: \.filename) { object in
                 HStack(spacing: 8) {
                     Image(nsImage: NSWorkspace.shared.icon(for: object.utType))
                         .resizable()
@@ -95,25 +95,59 @@ struct FileBrowserView: View {
             }
             .width(min: 220, ideal: 320)
 
-            TableColumn("Date Modified") { object in
+            TableColumn("Date Modified", value: \.sortableModificationDate) { object in
                 Text(object.modificationDate?.formatted(date: .abbreviated, time: .shortened) ?? "—")
                     .foregroundStyle(.secondary)
             }
             .width(min: 140, ideal: 170)
 
-            TableColumn("Size") { object in
+            TableColumn("Size", value: \.size) { object in
                 Text(object.isFolder ? "—" : ByteCountFormatter.string(fromByteCount: Int64(clamping: object.size), countStyle: .file))
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
             }
             .width(min: 80, ideal: 100)
 
-            TableColumn("Kind") { object in
+            TableColumn("Kind", value: \.sortableKind) { object in
                 Text(object.isFolder ? "Folder" : (object.utType.localizedDescription ?? "File"))
                     .foregroundStyle(.secondary)
             }
             .width(min: 100, ideal: 130)
         }
+    }
+
+    private var sortOrderBinding: Binding<[KeyPathComparator<MTPObject>]> {
+        Binding(
+            get: {
+                let order: SortOrder = model.sortAscending ? .forward : .reverse
+                switch model.sortField {
+                case .name:
+                    return [KeyPathComparator(\.filename, order: order)]
+                case .dateModified:
+                    return [KeyPathComparator(\.sortableModificationDate, order: order)]
+                case .size:
+                    return [KeyPathComparator(\.size, order: order)]
+                case .kind:
+                    return [KeyPathComparator(\.sortableKind, order: order)]
+                }
+            },
+            set: { comparators in
+                guard let primary = comparators.first else { return }
+                model.sortAscending = (primary.order == .forward)
+                switch primary.keyPath {
+                case \MTPObject.filename:
+                    model.sortField = .name
+                case \MTPObject.sortableModificationDate:
+                    model.sortField = .dateModified
+                case \MTPObject.size:
+                    model.sortField = .size
+                case \MTPObject.sortableKind:
+                    model.sortField = .kind
+                default:
+                    break
+                }
+            }
+        )
     }
 
     private var iconGridView: some View {

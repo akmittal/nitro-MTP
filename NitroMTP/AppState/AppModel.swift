@@ -26,6 +26,16 @@ struct BreadcrumbItem: Identifiable, Equatable {
     var id: UInt32 { handle }
 }
 
+extension MTPObject {
+    var sortableModificationDate: Date {
+        modificationDate ?? .distantPast
+    }
+
+    var sortableKind: String {
+        isFolder ? "Folder" : (utType.localizedDescription ?? "File")
+    }
+}
+
 /// Main-actor observable state coordinator for Nitro MTP.
 @MainActor
 @Observable

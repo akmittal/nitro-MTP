@@ -45,6 +45,47 @@ struct BrowserToolbar: View {
             .frame(width: 68)
             .help("Switch between List and Icon view")
 
+            Menu {
+                ForEach(BrowserSortField.allCases) { field in
+                    Button {
+                        if model.sortField == field {
+                            model.sortAscending.toggle()
+                        } else {
+                            model.sortField = field
+                            model.sortAscending = true
+                        }
+                    } label: {
+                        HStack {
+                            Text(field.rawValue)
+                            if model.sortField == field {
+                                Image(systemName: model.sortAscending ? "chevron.up" : "chevron.down")
+                            }
+                        }
+                    }
+                }
+                Divider()
+                Button {
+                    model.sortAscending = true
+                } label: {
+                    HStack {
+                        Text("Ascending")
+                        if model.sortAscending { Image(systemName: "checkmark") }
+                    }
+                }
+                Button {
+                    model.sortAscending = false
+                } label: {
+                    HStack {
+                        Text("Descending")
+                        if !model.sortAscending { Image(systemName: "checkmark") }
+                    }
+                }
+            } label: {
+                Image(systemName: "arrow.up.arrow.down")
+            }
+            .menuIndicator(.hidden)
+            .help("Sort by \(model.sortField.rawValue) (\(model.sortAscending ? "Ascending" : "Descending"))")
+
             Button {
                 model.newFolderName = ""
                 model.showNewFolderSheet = true
