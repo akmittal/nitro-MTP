@@ -338,20 +338,44 @@ public actor MTPDeviceSession {
             transactionID: txID,
             totalPayloadSize: fileSize
         )
-        try await writeWithRetry(dataHeader, timeout: quirks.transferTimeout)
 
-        var totalBytesOnWire = UInt64(dataHeader.count)
+        var totalBytesOnWire: UInt64 = 0
         var bytesSent: UInt64 = 0
+        var isFirstChunk = true
 
         do {
             while true {
                 try Task.checkCancellation()
-                guard let chunk = try fileHandle.read(upToCount: effectiveChunkSize), !chunk.isEmpty else {
+                let readLimit = isFirstChunk
+                    ? max(1, effectiveChunkSize - dataHeader.count)
+                    : effectiveChunkSize
+                let chunk = (try fileHandle.read(upToCount: readLimit)) ?? Data()
+
+                if chunk.isEmpty {
+                    if isFirstChunk {
+                        // Zero-byte file: send just the 12-byte Data container header.
+                        try await writeWithRetry(dataHeader, timeout: quirks.transferTimeout)
+                        totalBytesOnWire += UInt64(dataHeader.count)
+                        isFirstChunk = false
+                    }
                     break
                 }
-                try await writeWithRetry(chunk, timeout: quirks.transferTimeout)
+
+                if isFirstChunk {
+                    // Combine the 12-byte MTP Data header with the first payload chunk so USB
+                    // does not treat a standalone 12-byte packet as a short-packet end-of-transfer.
+                    var combined = Data(capacity: dataHeader.count + chunk.count)
+                    combined.append(dataHeader)
+                    combined.append(chunk)
+                    try await writeWithRetry(combined, timeout: quirks.transferTimeout)
+                    totalBytesOnWire += UInt64(combined.count)
+                    isFirstChunk = false
+                } else {
+                    try await writeWithRetry(chunk, timeout: quirks.transferTimeout)
+                    totalBytesOnWire += UInt64(chunk.count)
+                }
+
                 bytesSent += UInt64(chunk.count)
-                totalBytesOnWire += UInt64(chunk.count)
                 progress?(MTPTransferProgress(bytesTransferred: bytesSent, totalBytes: fileSize))
             }
 
