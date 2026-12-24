@@ -29,7 +29,7 @@ struct MTPDeviceSessionTests {
                 objectFormat: MTPObjectFormat.mp4.rawValue,
                 filename: "huge_4k.mp4",
                 data: Data(),
-                virtualSizeOverride: 5 * 1024 * 1024 * 1024 // 5 GB virtual file
+                virtualSizeOverride: UInt64(5) * 1024 * 1024 * 1024 // 5 GB virtual file
             )
         ])
     }
