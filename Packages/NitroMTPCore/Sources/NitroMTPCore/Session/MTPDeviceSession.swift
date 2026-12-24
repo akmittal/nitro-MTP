@@ -561,12 +561,17 @@ public actor MTPDeviceSession {
 
     private func readExactBytes(count: Int, timeout: Duration) async throws -> Data {
         guard count > 0 else { return Data() }
+        let packetSize = max(1, transport.maxPacketSizeIn)
+        // Use bounded USB bulk-IN reads aligned to wMaxPacketSize to prevent XHCI/FunctionFS timeouts.
+        let maxUSBReadSize = max(packetSize, 64 * 1024)
         var attempts = 0
         while readBuffer.count < count {
             do {
                 let needed = count - readBuffer.count
-                let requestSize = max(transport.maxPacketSizeIn, min(needed, quirks.preferredChunkSize))
-                let chunk = try await transport.readBulk(maxLength: requestSize, timeout: timeout)
+                let capped = min(needed, maxUSBReadSize)
+                let remainder = capped % packetSize
+                let alignedSize = remainder == 0 ? capped : (capped + (packetSize - remainder))
+                let chunk = try await transport.readBulk(maxLength: alignedSize, timeout: timeout)
                 if chunk.isEmpty {
                     // ZLP received before expected byte count; avoid infinite spin.
                     if readBuffer.count < count {
