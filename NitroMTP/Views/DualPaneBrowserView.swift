@@ -54,7 +54,7 @@ struct DualPaneBrowserView: View {
                     }
                 }
             }
-            .frame(minWidth: 260)
+            .frame(minWidth: 260, maxWidth: .infinity, maxHeight: .infinity)
 
             // Center transfer buttons
             VStack(spacing: 12) {
@@ -75,10 +75,12 @@ struct DualPaneBrowserView: View {
                 .disabled(model.selectedObjects.isEmpty)
             }
             .padding(6)
+            .frame(maxHeight: .infinity)
 
             // Right pane: Android
             FileBrowserView()
-                .frame(minWidth: 320)
+                .frame(minWidth: 320, maxWidth: .infinity, maxHeight: .infinity)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
