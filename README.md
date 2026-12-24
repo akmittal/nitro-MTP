@@ -6,6 +6,10 @@
 
 A fast, reliable, native macOS Android file transfer app built with **Swift 6**, **SwiftUI/AppKit**, and a pure Swift **MTP 1.1** engine over Apple's **`IOUSBHost`** framework — with zero external dylibs or `libmtp` dependencies.
 
+<p align="center">
+  <img src="docs/screenshots/main-window.png" alt="Nitro MTP connected to a Google Pixel 10 Pro XL" width="880" />
+</p>
+
 ## Features
 
 - **Native `IOUSBHost` MTP 1.1 Engine** — Pure Swift protocol framing, container codec, and strict-concurrency actor-isolated device sessions (`NitroMTPCore`).

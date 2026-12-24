@@ -51,6 +51,7 @@ struct FileBrowserView: View {
                 }
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .overlay {
             if isDropTargeted {
                 RoundedRectangle(cornerRadius: 8)

@@ -26,11 +26,13 @@ struct MainWindowView: View {
                         InspectorView()
                     }
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
 
                 if model.showTransfersDrawer {
                     TransfersDrawerView()
                 }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
         .sheet(isPresented: $model.showNewFolderSheet) {
             VStack(alignment: .leading, spacing: 14) {
